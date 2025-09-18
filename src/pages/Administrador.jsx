@@ -4,6 +4,7 @@ import Header from '../components/Header';
 import UserModal from '../components/UserModal';
 import FormBuilder from '../components/FormBuilder';
 import { useUsuarios } from '../hooks/useSupabaseData';
+import { createAuthUser, inviteUserByEmail, createUserViaAPI } from '../services/api';
 import { 
   Users, 
   UserPlus, 
@@ -18,7 +19,8 @@ import {
   Plus,
   Save,
   X,
-  Loader2
+  Loader2,
+  Lock
 } from 'lucide-react';
 
 const Administrador = () => {
@@ -28,15 +30,16 @@ const Administrador = () => {
   const [showFormBuilder, setShowFormBuilder] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [editingForm, setEditingForm] = useState(null);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   
   // Obtener datos reales de usuarios
   const { usuarios, loading: usuariosLoading, error: usuariosError } = useUsuarios();
 
   const tabs = [
-    { id: 'usuarios', label: t('administrador.gestionUsuarios'), icon: Users },
-    { id: 'aprobar', label: t('administrador.aprobarUsuariosMoviles'), icon: CheckCircle },
-    { id: 'roles', label: t('administrador.rolesPermisos'), icon: Shield },
-    { id: 'formularios', label: t('administrador.formulariosMoviles'), icon: Settings }
+    { id: 'usuarios', label: t('administrador.gestionUsuarios'), icon: Users, enabled: true },
+    { id: 'aprobar', label: t('administrador.aprobarUsuariosMoviles'), icon: CheckCircle, enabled: true },
+    { id: 'roles', label: t('administrador.rolesPermisos'), icon: Shield, enabled: false },
+    { id: 'formularios', label: t('administrador.formulariosMoviles'), icon: Settings, enabled: false }
   ];
 
   // Usar datos reales de usuarios
@@ -143,25 +146,43 @@ const Administrador = () => {
     ));
   };
 
-  const handleSaveUser = (userData) => {
-    if (editingUser) {
-      // Actualizar usuario existente
-      setUsers(prev => prev.map(user => 
-        user.id === editingUser.id 
-          ? { ...user, ...userData, id: editingUser.id }
-          : user
-      ));
-    } else {
-      // Crear nuevo usuario
-      const newUser = {
-        ...userData,
-        id: Date.now(),
-        fechaCreacion: new Date().toISOString().split('T')[0],
-        ultimoAcceso: new Date().toLocaleString('es-ES')
-      };
-      setUsers(prev => [...prev, newUser]);
+  const handleSaveUser = async (userData) => {
+    try {
+      if (editingUser) {
+        // Actualizar usuario existente (funcionalidad futura)
+        setUsers(prev => prev.map(user => 
+          user.id === editingUser.id 
+            ? { ...user, ...userData, id: editingUser.id }
+            : user
+        ));
+        alert('Usuario actualizado exitosamente');
+      } else {
+        // Crear nuevo usuario en Supabase Auth
+        console.log('Creando usuario en Supabase Auth:', userData);
+        
+        // Usar API route del servidor para crear usuario
+        const newUser = userData.sendEmail 
+          ? await inviteUserByEmail(userData)  // Envía email de invitación
+          : await createUserViaAPI(userData);  // Crea usuario normal
+        
+        if (newUser) {
+          console.log('Usuario creado exitosamente:', newUser);
+          const emailMessage = userData.sendEmail 
+            ? 'Se ha enviado un email de invitación al usuario para establecer su contraseña.'
+            : 'Se ha enviado un email de confirmación al usuario para activar su cuenta.';
+          alert(`Usuario creado exitosamente. ${emailMessage}`);
+          
+          // Recargar la lista de usuarios
+          window.location.reload();
+        } else {
+          alert('Error al crear el usuario');
+        }
+      }
+      setEditingUser(null);
+    } catch (error) {
+      console.error('Error guardando usuario:', error);
+      alert(`Error al crear usuario: ${error.message}`);
     }
-    setEditingUser(null);
   };
 
   const handleSaveForm = (formData) => {
@@ -220,18 +241,30 @@ const Administrador = () => {
             <nav className="-mb-px flex space-x-8">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                const isEnabled = tab.enabled;
+                
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
+                    onClick={() => {
+                      if (isEnabled) {
+                        setActiveTab(tab.id);
+                      } else {
+                        setShowUpgradeModal(true);
+                      }
+                    }}
                     className={`flex items-center space-x-2 py-2 px-1 border-b-2 font-medium text-sm ${
-                      activeTab === tab.id
+                      isActive
                         ? 'border-primary-500 text-primary-600'
-                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                        : isEnabled
+                          ? 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                          : 'border-transparent text-gray-400 cursor-pointer hover:text-gray-500'
                     }`}
                   >
                     <Icon className="w-4 h-4" />
                     <span>{tab.label}</span>
+                    {!isEnabled && <Lock className="w-3 h-3 ml-1" />}
                   </button>
                 );
               })}
@@ -294,7 +327,7 @@ const Administrador = () => {
                         <tr key={user.id}>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div>
-                              <div className="text-sm font-medium text-gray-900">{user.nombre}</div>
+                              <div className="text-sm font-medium text-gray-900">{user.nombre} {user.apellido}</div>
                               <div className="text-sm text-gray-500">{user.email}</div>
                             </div>
                           </td>
@@ -358,7 +391,7 @@ const Administrador = () => {
                   <div key={user.id} className="bg-white shadow rounded-lg p-6">
                     <div className="flex items-center justify-between mb-4">
                       <div>
-                        <h4 className="text-lg font-medium text-gray-900">{user.nombre}</h4>
+                        <h4 className="text-lg font-medium text-gray-900">{user.nombre} {user.apellido}</h4>
                         <p className="text-sm text-gray-500">{user.email}</p>
                         <p className="text-sm text-gray-500">{user.telefono}</p>
                       </div>
@@ -564,6 +597,63 @@ const Administrador = () => {
             setEditingForm(null);
           }}
         />
+      )}
+
+      {/* Modal de Upgrade */}
+      {showUpgradeModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center">
+                <Lock className="w-6 h-6 text-primary-500 mr-2" />
+                <h3 className="text-lg font-semibold text-gray-900">Funcionalidad Premium</h3>
+              </div>
+              <button
+                onClick={() => setShowUpgradeModal(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="mb-6">
+              <p className="text-gray-600 mb-4">
+                Esta funcionalidad está disponible en el <strong>Plan Pro</strong>.
+              </p>
+              <p className="text-gray-600 mb-4">
+                Para acceder a todas las funcionalidades de administración, contacta con el administrador del sistema.
+              </p>
+              <div className="bg-primary-50 border border-primary-200 rounded-lg p-4">
+                <h4 className="font-medium text-primary-900 mb-2">Funcionalidades incluidas en Plan Pro:</h4>
+                <ul className="text-sm text-primary-800 space-y-1">
+                  <li>• Aprobar usuarios móviles</li>
+                  <li>• Gestión de roles y permisos</li>
+                  <li>• Constructor de formularios móviles</li>
+                  <li>• Configuraciones avanzadas</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="flex space-x-3">
+              <button
+                onClick={() => setShowUpgradeModal(false)}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                Cerrar
+              </button>
+              <button
+                onClick={() => {
+                  setShowUpgradeModal(false);
+                  // Aquí podrías agregar lógica para contactar administración
+                  alert('Contacta con el administrador del sistema para obtener el Plan Pro');
+                }}
+                className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+              >
+                Contactar Administración
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

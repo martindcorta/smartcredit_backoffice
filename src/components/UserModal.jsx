@@ -6,12 +6,13 @@ const UserModal = ({ user, onSave, onClose }) => {
   const { t } = useTranslation();
   const [formData, setFormData] = useState(user || {
     nombre: '',
+    apellido: '',
     email: '',
     rol: 'Promotor',
-    sucursal: 'Centro',
     estado: 'Activo',
     password: '',
-    confirmPassword: ''
+    confirmPassword: '',
+    sendEmail: true // Nueva opción para enviar email
   });
 
   const [showPassword, setShowPassword] = useState(false);
@@ -25,13 +26,6 @@ const UserModal = ({ user, onSave, onClose }) => {
     { value: 'Cobrador', label: t('common.roles.cobrador') }
   ];
 
-  const sucursales = [
-    { value: 'Centro', label: t('common.sucursales.centro') },
-    { value: 'Norte', label: t('common.sucursales.norte') },
-    { value: 'Sur', label: t('common.sucursales.sur') },
-    { value: 'Este', label: t('common.sucursales.este') },
-    { value: 'Oeste', label: t('common.sucursales.oeste') }
-  ];
 
   const validateForm = () => {
     const newErrors = {};
@@ -40,21 +34,26 @@ const UserModal = ({ user, onSave, onClose }) => {
       newErrors.nombre = 'El nombre es requerido';
     }
 
+    if (!formData.apellido.trim()) {
+      newErrors.apellido = 'El apellido es requerido';
+    }
+
     if (!formData.email.trim()) {
       newErrors.email = 'El email es requerido';
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = 'El email no es válido';
     }
 
-    if (!user && !formData.password) {
+    // Solo validar contraseña si no se va a enviar email de invitación
+    if (!user && !formData.sendEmail && !formData.password) {
       newErrors.password = 'La contraseña es requerida';
     }
 
-    if (!user && formData.password && formData.password.length < 6) {
+    if (!user && !formData.sendEmail && formData.password && formData.password.length < 6) {
       newErrors.password = 'La contraseña debe tener al menos 6 caracteres';
     }
 
-    if (!user && formData.password !== formData.confirmPassword) {
+    if (!user && !formData.sendEmail && formData.password !== formData.confirmPassword) {
       newErrors.confirmPassword = 'Las contraseñas no coinciden';
     }
 
@@ -81,7 +80,7 @@ const UserModal = ({ user, onSave, onClose }) => {
       <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4">
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h2 className="text-xl font-semibold text-gray-900">
-            {user ? t('userModal.editarUsuario') : t('userModal.crearUsuario')}
+            {user ? t('userModal.editarUsuario') : 'Crear Cuenta de Usuario'}
           </h2>
           <button
             onClick={onClose}
@@ -91,11 +90,26 @@ const UserModal = ({ user, onSave, onClose }) => {
           </button>
         </div>
 
+        {!user && (
+          <div className="px-6 pb-4">
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <p className="text-sm text-blue-800">
+                <strong>Crear cuenta de autenticación:</strong> Se creará una cuenta de usuario en el sistema. 
+                {formData.sendEmail ? (
+                  <span> El usuario recibirá un email de invitación para establecer su propia contraseña.</span>
+                ) : (
+                  <span> El usuario recibirá un email de confirmación para activar su cuenta con la contraseña que establezcas.</span>
+                )}
+              </p>
+            </div>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('userModal.nombreCompleto')} *
+                Nombre *
               </label>
               <input
                 type="text"
@@ -104,10 +118,28 @@ const UserModal = ({ user, onSave, onClose }) => {
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 ${
                   errors.nombre ? 'border-red-300' : 'border-gray-300'
                 }`}
-                placeholder="Ej: Juan Pérez"
+                placeholder="Ej: Juan"
               />
               {errors.nombre && (
                 <p className="mt-1 text-sm text-red-600">{errors.nombre}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Apellido *
+              </label>
+              <input
+                type="text"
+                value={formData.apellido}
+                onChange={(e) => handleChange('apellido', e.target.value)}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 ${
+                  errors.apellido ? 'border-red-300' : 'border-gray-300'
+                }`}
+                placeholder="Ej: Pérez"
+              />
+              {errors.apellido && (
+                <p className="mt-1 text-sm text-red-600">{errors.apellido}</p>
               )}
             </div>
 
@@ -146,24 +178,8 @@ const UserModal = ({ user, onSave, onClose }) => {
               </select>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('common.formularios.sucursal')}
-              </label>
-              <select
-                value={formData.sucursal}
-                onChange={(e) => handleChange('sucursal', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                {sucursales.map((sucursal) => (
-                  <option key={sucursal.value} value={sucursal.value}>
-                    {sucursal.label}
-                  </option>
-                ))}
-              </select>
-            </div>
 
-            {!user && (
+            {!user && !formData.sendEmail && (
               <>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -242,6 +258,26 @@ const UserModal = ({ user, onSave, onClose }) => {
                 <option value="Inactivo">{t('common.estados.inactivo')}</option>
               </select>
             </div>
+
+            {!user && (
+              <div className="md:col-span-2">
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    id="sendEmail"
+                    checked={formData.sendEmail}
+                    onChange={(e) => handleChange('sendEmail', e.target.checked)}
+                    className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+                  />
+                  <label htmlFor="sendEmail" className="ml-2 block text-sm text-gray-700">
+                    Enviar email de bienvenida con credenciales
+                  </label>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  Si está marcado, se enviará un email al usuario con sus credenciales de acceso
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Información de Permisos por Rol */}

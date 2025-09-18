@@ -8,6 +8,7 @@ import Expedientes from './pages/Expedientes';
 import Reportes from './pages/Reportes';
 import Integraciones from './pages/Integraciones';
 import Administrador from './pages/Administrador';
+import AuthCallback from './pages/auth/callback';
 
 function App() {
   return (
@@ -47,6 +48,7 @@ function App() {
           <Administrador />
         </MainLayout>
       } />
+      <Route path="/auth/callback" element={<AuthCallback />} />
     </Routes>
   );
 }

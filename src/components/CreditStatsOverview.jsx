@@ -11,20 +11,25 @@ import {
 } from 'lucide-react';
 
 const CreditStatsOverview = ({ 
-  totalClients = 0,
-  totalPortfolio = 0,
-  activeCredits = 0,
-  pendingApplications = 0,
-  overdueCredits = 0,
-  approvedThisMonth = 0,
-  prospects = 0,
-  renewalsPending = 0
+  stats = {
+    totalClientes: 0,
+    carteraTotal: 0,
+    creditosActivos: 0,
+    solicitudesPendientes: 0,
+    enMora: 0,
+    aprobadosEsteMes: 0,
+    prospectos: 0,
+    renovacionesPendientes: 0,
+    tasaAprobacion: 0,
+    tiempoPromedioAprobacion: 0,
+    tasaMora: 0
+  }
 }) => {
-  const stats = [
+  const statsCards = [
     {
       title: 'Total Clientes',
-      value: totalClients.toLocaleString(),
-      change: '+12%',
+      value: stats.totalClientes.toLocaleString(),
+      change: 'Real',
       icon: Users,
       color: 'blue',
       bgColor: 'bg-blue-500',
@@ -32,8 +37,8 @@ const CreditStatsOverview = ({
     },
     {
       title: 'Cartera Total',
-      value: `$${totalPortfolio.toLocaleString()}`,
-      change: '+8.5%',
+      value: `$${stats.carteraTotal.toLocaleString()}`,
+      change: 'Real',
       icon: DollarSign,
       color: 'green',
       bgColor: 'bg-green-500',
@@ -41,8 +46,8 @@ const CreditStatsOverview = ({
     },
     {
       title: 'Créditos Activos',
-      value: activeCredits.toLocaleString(),
-      change: '+15',
+      value: stats.creditosActivos.toLocaleString(),
+      change: 'Real',
       icon: CreditCard,
       color: 'purple',
       bgColor: 'bg-purple-500',
@@ -50,8 +55,8 @@ const CreditStatsOverview = ({
     },
     {
       title: 'Solicitudes Pendientes',
-      value: pendingApplications.toLocaleString(),
-      change: '+3',
+      value: stats.solicitudesPendientes.toLocaleString(),
+      change: 'Real',
       icon: Clock,
       color: 'yellow',
       bgColor: 'bg-yellow-500',
@@ -59,8 +64,8 @@ const CreditStatsOverview = ({
     },
     {
       title: 'En Mora',
-      value: overdueCredits.toLocaleString(),
-      change: '-2',
+      value: stats.enMora.toLocaleString(),
+      change: 'Real',
       icon: AlertTriangle,
       color: 'red',
       bgColor: 'bg-red-500',
@@ -68,8 +73,8 @@ const CreditStatsOverview = ({
     },
     {
       title: 'Aprobados Este Mes',
-      value: approvedThisMonth.toLocaleString(),
-      change: '+25%',
+      value: stats.aprobadosEsteMes.toLocaleString(),
+      change: 'Real',
       icon: CheckCircle,
       color: 'emerald',
       bgColor: 'bg-emerald-500',
@@ -77,8 +82,8 @@ const CreditStatsOverview = ({
     },
     {
       title: 'Prospectos',
-      value: prospects.toLocaleString(),
-      change: '+8',
+      value: stats.prospectos.toLocaleString(),
+      change: 'Real',
       icon: Users,
       color: 'indigo',
       bgColor: 'bg-indigo-500',
@@ -86,8 +91,8 @@ const CreditStatsOverview = ({
     },
     {
       title: 'Renovaciones Pendientes',
-      value: renewalsPending.toLocaleString(),
-      change: '+5',
+      value: stats.renovacionesPendientes.toLocaleString(),
+      change: 'Real',
       icon: RefreshCw,
       color: 'orange',
       bgColor: 'bg-orange-500',
@@ -108,7 +113,7 @@ const CreditStatsOverview = ({
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
-        {stats.map((stat, index) => (
+        {statsCards.map((stat, index) => (
           <div key={index} className="text-center">
             <div className={`inline-flex items-center justify-center w-12 h-12 rounded-full ${stat.bgColor} mb-3`}>
               <stat.icon className="w-6 h-6 text-white" />
@@ -134,19 +139,19 @@ const CreditStatsOverview = ({
       <div className="mt-6 pt-6 border-t border-gray-200">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="text-center">
-            <div className="text-3xl font-bold text-green-600">94.2%</div>
+            <div className="text-3xl font-bold text-green-600">{stats.tasaAprobacion}%</div>
             <div className="text-sm text-gray-600">Tasa de Aprobación</div>
-            <div className="text-xs text-green-600 mt-1">+2.1% vs mes anterior</div>
+            <div className="text-xs text-gray-500 mt-1">Datos en tiempo real</div>
           </div>
           <div className="text-center">
-            <div className="text-3xl font-bold text-blue-600">2.3 días</div>
+            <div className="text-3xl font-bold text-blue-600">{stats.tiempoPromedioAprobacion} días</div>
             <div className="text-sm text-gray-600">Tiempo Promedio de Aprobación</div>
-            <div className="text-xs text-green-600 mt-1">-0.5 días vs mes anterior</div>
+            <div className="text-xs text-gray-500 mt-1">Datos en tiempo real</div>
           </div>
           <div className="text-center">
-            <div className="text-3xl font-bold text-purple-600">3.2%</div>
+            <div className="text-3xl font-bold text-purple-600">{stats.tasaMora}%</div>
             <div className="text-sm text-gray-600">Tasa de Mora</div>
-            <div className="text-xs text-green-600 mt-1">-0.3% vs mes anterior</div>
+            <div className="text-xs text-gray-500 mt-1">Datos en tiempo real</div>
           </div>
         </div>
       </div>

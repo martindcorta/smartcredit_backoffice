@@ -2,54 +2,47 @@ import React from 'react';
 import DataTable from './DataTable';
 import { CheckCircle, XCircle, Eye, Clock, AlertTriangle } from 'lucide-react';
 
-const CreditApplicationsTable = ({ applications, onApprove, onReject, onView }) => {
+const CreditApplicationsTable = ({ applications, onApprove, onReject, onEdit }) => {
   const columns = [
-    {
-      key: 'id',
-      header: 'ID',
-      render: (value) => <span className="font-mono text-sm">#{value}</span>
-    },
     {
       key: 'cliente',
       header: 'Cliente',
       render: (value, row) => (
         <div>
-          <div className="font-medium text-gray-900">{value}</div>
-          <div className="text-sm text-gray-500">{row.documento}</div>
+          <div className="font-medium text-gray-900">{row.nombres} {row.apellidos}</div>
+          <div className="text-sm text-gray-500">DNI: {row.dni}</div>
+          <div className="text-sm text-gray-500">{row.email}</div>
         </div>
       )
     },
     {
-      key: 'montoSolicitado',
+      key: 'monto_solicitado',
       header: 'Monto Solicitado',
       render: (value) => <span className="font-semibold">${value?.toLocaleString()}</span>
     },
     {
-      key: 'producto',
-      header: 'Producto',
+      key: 'proposito',
+      header: 'Propósito',
       render: (value) => {
-        const productColors = {
+        const purposeColors = {
           'personal': 'bg-blue-100 text-blue-800',
           'hipotecario': 'bg-green-100 text-green-800',
           'automotriz': 'bg-purple-100 text-purple-800',
-          'comercial': 'bg-orange-100 text-orange-800'
+          'comercial': 'bg-orange-100 text-orange-800',
+          'educacion': 'bg-indigo-100 text-indigo-800',
+          'salud': 'bg-pink-100 text-pink-800'
         };
         return (
-          <span className={`px-2 py-1 text-xs font-medium rounded-full ${productColors[value] || 'bg-gray-100 text-gray-800'}`}>
-            {value?.charAt(0).toUpperCase() + value?.slice(1)}
+          <span className={`px-2 py-1 text-xs font-medium rounded-full ${purposeColors[value?.toLowerCase()] || 'bg-gray-100 text-gray-800'}`}>
+            {value || 'No especificado'}
           </span>
         );
       }
     },
     {
-      key: 'plazo',
+      key: 'plazo_deseado',
       header: 'Plazo',
       render: (value) => <span className="text-sm">{value} meses</span>
-    },
-    {
-      key: 'cuotaMensual',
-      header: 'Cuota Mensual',
-      render: (value) => <span className="font-semibold">${value}</span>
     },
     {
       key: 'estado',
@@ -69,6 +62,12 @@ const CreditApplicationsTable = ({ applications, onApprove, onReject, onView }) 
             text: 'text-green-800'
           },
           'Denegado': { 
+            icon: XCircle, 
+            color: 'text-red-600', 
+            bg: 'bg-red-100',
+            text: 'text-red-800'
+          },
+          'Rechazado': { 
             icon: XCircle, 
             color: 'text-red-600', 
             bg: 'bg-red-100',
@@ -95,7 +94,7 @@ const CreditApplicationsTable = ({ applications, onApprove, onReject, onView }) 
       }
     },
     {
-      key: 'fechaSolicitud',
+      key: 'fecha_solicitud',
       header: 'Fecha Solicitud',
       render: (value) => (
         <span className="text-sm text-gray-600">
@@ -107,17 +106,17 @@ const CreditApplicationsTable = ({ applications, onApprove, onReject, onView }) 
 
   const actions = [
     {
-      label: 'Ver',
-      onClick: (row) => onView && onView(row),
+      label: 'Editar',
+      onClick: (row) => onEdit && onEdit(row),
       variant: 'primary'
     },
     {
       label: 'Aprobar',
       onClick: (row) => onApprove && onApprove(row),
-      variant: 'primary'
+      variant: 'success'
     },
     {
-      label: 'Denegar',
+      label: 'Rechazar',
       onClick: (row) => onReject && onReject(row),
       variant: 'danger'
     }
@@ -126,10 +125,13 @@ const CreditApplicationsTable = ({ applications, onApprove, onReject, onView }) 
   // Filtrar acciones según el estado
   const getActionsForRow = (row) => {
     if (row.estado === 'Pendiente' || row.estado === 'En revisión') {
-      return actions;
-    } else {
-      return [actions[0]]; // Solo mostrar "Ver" para solicitudes ya procesadas
+      return actions; // Todas las acciones para solicitudes pendientes
+    } else if (row.estado === 'Aprobado') {
+      return [actions[0]]; // Solo "Editar" para solicitudes aprobadas
+    } else if (row.estado === 'Rechazado') {
+      return [actions[0]]; // Solo "Editar" para solicitudes rechazadas
     }
+    return actions;
   };
 
   return (
@@ -147,7 +149,7 @@ const CreditApplicationsTable = ({ applications, onApprove, onReject, onView }) 
           </div>
           <div className="flex items-center">
             <XCircle className="w-4 h-4 mr-1 text-red-500" />
-            <span>Denegadas: {applications.filter(app => app.estado === 'Denegado').length}</span>
+            <span>Rechazadas: {applications.filter(app => app.estado === 'Rechazado').length}</span>
           </div>
         </div>
       </div>

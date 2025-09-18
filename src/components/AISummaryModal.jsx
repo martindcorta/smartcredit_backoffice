@@ -1,14 +1,19 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, Bot, FileText, Download, RefreshCw, Loader, TrendingUp, TrendingDown, AlertTriangle, CheckCircle } from 'lucide-react';
+import { X, Bot, FileText, Download, RefreshCw, Loader, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Lock } from 'lucide-react';
 
 const AISummaryModal = ({ isOpen, onClose, dashboardData }) => {
   const { t } = useTranslation();
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedSummary, setGeneratedSummary] = useState(null);
   const [summaryType, setSummaryType] = useState('executive'); // executive, detailed, financial
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   const handleGenerateSummary = async () => {
+    // Mostrar modal de upgrade en lugar de generar resumen
+    setShowUpgradeModal(true);
+    return;
+    
     setIsGenerating(true);
     
     // Simular generación de resumen con AI (placeholder hasta tener API key)
@@ -565,6 +570,62 @@ const AISummaryModal = ({ isOpen, onClose, dashboardData }) => {
           )}
         </div>
       </div>
+
+      {/* Modal de Upgrade */}
+      {showUpgradeModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center">
+                <Lock className="w-6 h-6 text-primary-500 mr-2" />
+                <h3 className="text-lg font-semibold text-gray-900">Funcionalidad Premium</h3>
+              </div>
+              <button
+                onClick={() => setShowUpgradeModal(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="mb-6">
+              <p className="text-gray-600 mb-4">
+                El <strong>Resumen con IA</strong> está disponible en el <strong>Plan Pro</strong>. 
+                Para acceder a análisis inteligentes y reportes automatizados, contacte con administración.
+              </p>
+              
+              <div className="bg-primary-50 border border-primary-200 rounded-lg p-4">
+                <h4 className="font-medium text-primary-900 mb-2">IA Analytics incluye:</h4>
+                <ul className="text-sm text-primary-700 space-y-1">
+                  <li>• Resúmenes ejecutivos automáticos</li>
+                  <li>• Análisis predictivo de cartera</li>
+                  <li>• Detección de patrones de riesgo</li>
+                  <li>• Recomendaciones inteligentes</li>
+                  <li>• Reportes personalizados con IA</li>
+                </ul>
+              </div>
+            </div>
+            
+            <div className="flex space-x-3">
+              <button
+                onClick={() => setShowUpgradeModal(false)}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                Cerrar
+              </button>
+              <button
+                onClick={() => {
+                  setShowUpgradeModal(false);
+                  window.open('mailto:admin@empresa.com?subject=Solicitud Plan Pro - IA Analytics', '_blank');
+                }}
+                className="flex-1 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
+              >
+                Contactar Administración
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

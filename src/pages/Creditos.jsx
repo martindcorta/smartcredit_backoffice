@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import CreditApplicationForm from '../components/CreditApplicationForm';
 import CreditApplicationsTable from '../components/CreditApplicationsTable';
 import ApprovalModal from '../components/ApprovalModal';
@@ -8,7 +8,9 @@ import ProspectForm from '../components/ProspectForm';
 import ProspectsTable from '../components/ProspectsTable';
 import AssignPromoterModal from '../components/AssignPromoterModal';
 import CreditStatsOverview from '../components/CreditStatsOverview';
+import DeleteConfirmModal from '../components/DeleteConfirmModal';
 import { useAplicaciones } from '../hooks/useSupabaseData';
+import { insertClient, getPromotores, getClientes, updateClient, deleteClient, insertAplicacion, updateAplicacion, approveAplicacion, rejectAplicacion, getCreditStats } from '../services/api';
 import { FileText, CheckCircle, DollarSign, RefreshCw, Users, UserPlus, Loader2 } from 'lucide-react';
 
 const Creditos = () => {
@@ -17,85 +19,128 @@ const Creditos = () => {
   const [showApprovalModal, setShowApprovalModal] = useState(false);
   const [showProspectForm, setShowProspectForm] = useState(false);
   const [showAssignModal, setShowAssignModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [selectedProspect, setSelectedProspect] = useState(null);
+  const [editingProspect, setEditingProspect] = useState(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [refreshApplications, setRefreshApplications] = useState(0);
+  const [editingApplication, setEditingApplication] = useState(null);
+  const [isEditingApplication, setIsEditingApplication] = useState(false);
+  const [creditStats, setCreditStats] = useState({
+    totalClientes: 0,
+    carteraTotal: 0,
+    creditosActivos: 0,
+    solicitudesPendientes: 0,
+    enMora: 0,
+    aprobadosEsteMes: 0,
+    prospectos: 0,
+    renovacionesPendientes: 0,
+    tasaAprobacion: 0,
+    tiempoPromedioAprobacion: 0,
+    tasaMora: 0
+  });
+  const [loadingStats, setLoadingStats] = useState(true);
   
   // Obtener datos reales de aplicaciones
-  const { aplicaciones, loading: aplicacionesLoading, error: aplicacionesError } = useAplicaciones();
+  const { aplicaciones, loading: aplicacionesLoading, error: aplicacionesError } = useAplicaciones(refreshApplications);
 
-  // Datos de prospectos
-  const [prospects, setProspects] = useState([
-    {
-      id: 'P001',
-      cliente: 'Roberto Silva',
-      email: 'roberto.silva@email.com',
-      montoSolicitado: 15000,
-      producto: 'Personal',
-      promotor: '',
-      estado: 'Nuevo',
-      fechaCreacion: '2024-01-15'
-    },
-    {
-      id: 'P002',
-      cliente: 'Laura Rodríguez',
-      email: 'laura.rodriguez@email.com',
-      montoSolicitado: 25000,
-      producto: 'Hipotecario',
-      promotor: 'María García',
-      estado: 'En evaluación',
-      fechaCreacion: '2024-01-14'
-    },
-    {
-      id: 'P003',
-      cliente: 'Miguel Torres',
-      email: 'miguel.torres@email.com',
-      montoSolicitado: 8000,
-      producto: 'Automotriz',
-      promotor: '',
-      estado: 'Nuevo',
-      fechaCreacion: '2024-01-13'
+  // Datos de prospectos (clientes)
+  const [prospects, setProspects] = useState([]);
+  const [prospectsLoading, setProspectsLoading] = useState(true);
+
+  // Cargar datos reales de clientes al montar el componente
+  // Cargar estadísticas de créditos
+  const loadCreditStats = async () => {
+    try {
+      setLoadingStats(true);
+      const stats = await getCreditStats();
+      setCreditStats(stats);
+    } catch (error) {
+      console.error('Error cargando estadísticas:', error);
+    } finally {
+      setLoadingStats(false);
     }
-  ]);
+  };
+
+  useEffect(() => {
+    const loadProspects = async () => {
+      try {
+        setProspectsLoading(true);
+        const clientesData = await getClientes();
+        setProspects(clientesData);
+        console.log('Clientes cargados:', clientesData);
+      } catch (error) {
+        console.error('Error cargando clientes:', error);
+      } finally {
+        setProspectsLoading(false);
+      }
+    };
+
+    loadProspects();
+    loadCreditStats();
+  }, []);
 
   // Funciones para manejo de solicitudes de crédito
-  const handleAddApplication = (applicationData) => {
-    const newApplication = {
-      id: `S${String(applications.length + 1).padStart(3, '0')}`,
-      ...applicationData,
-      fechaSolicitud: new Date().toISOString()
-    };
-    setApplications(prev => [newApplication, ...prev]);
-    console.log('Nueva solicitud agregada:', newApplication);
+  const handleAddApplication = async (applicationData) => {
+    try {
+      if (isEditingApplication && editingApplication) {
+        // Actualizar aplicación existente
+        await updateAplicacion(editingApplication.id, applicationData);
+        console.log('Aplicación actualizada:', editingApplication.id);
+      } else {
+        // Nueva aplicación (ya se insertó en el formulario)
+        console.log('Nueva solicitud agregada:', applicationData);
+      }
+      
+      // Forzar recarga de aplicaciones
+      setRefreshApplications(prev => prev + 1);
+    } catch (error) {
+      console.error('Error procesando aplicación:', error);
+      alert('Error al procesar la solicitud. Por favor, inténtalo de nuevo.');
+    }
   };
 
-  const handleApproveApplication = (applicationId, approvalData) => {
-    setApplications(prev => prev.map(app => 
-      app.id === applicationId 
-        ? { 
-            ...app, 
-            estado: 'Aprobado',
-            montoAprobado: approvalData.montoAprobado,
-            plazoAprobado: approvalData.plazoAprobado,
-            comentariosAprobacion: approvalData.comentarios,
-            fechaAprobacion: new Date().toISOString()
-          }
-        : app
-    ));
-    console.log('Solicitud aprobada:', applicationId, approvalData);
+  const handleEditApplication = (application) => {
+    setEditingApplication(application);
+    setIsEditingApplication(true);
+    setShowApplicationForm(true);
   };
 
-  const handleRejectApplication = (applicationId, rejectionData) => {
-    setApplications(prev => prev.map(app => 
-      app.id === applicationId 
-        ? { 
-            ...app, 
-            estado: 'Denegado',
-            comentariosDenegacion: rejectionData,
-            fechaDenegacion: new Date().toISOString()
-          }
-        : app
-    ));
-    console.log('Solicitud denegada:', applicationId, rejectionData);
+  const handleApproveApplication = async (application) => {
+    try {
+      console.log('Aprobando solicitud:', application.id);
+      const result = await approveAplicacion(application.id);
+      console.log('Resultado de aprobación:', result);
+      
+      // Pequeño delay para asegurar que la actualización se complete
+      setTimeout(() => {
+        setRefreshApplications(prev => prev + 1);
+      }, 100);
+      
+      console.log('Solicitud aprobada exitosamente:', application.id);
+    } catch (error) {
+      console.error('Error aprobando solicitud:', error);
+      alert('Error al aprobar la solicitud. Por favor, inténtalo de nuevo.');
+    }
+  };
+
+  const handleRejectApplication = async (application) => {
+    try {
+      console.log('Rechazando solicitud:', application.id);
+      const result = await rejectAplicacion(application.id);
+      console.log('Resultado de rechazo:', result);
+      
+      // Pequeño delay para asegurar que la actualización se complete
+      setTimeout(() => {
+        setRefreshApplications(prev => prev + 1);
+      }, 100);
+      
+      console.log('Solicitud rechazada exitosamente:', application.id);
+    } catch (error) {
+      console.error('Error rechazando solicitud:', error);
+      alert('Error al rechazar la solicitud. Por favor, inténtalo de nuevo.');
+    }
   };
 
   const handleViewApplication = (application) => {
@@ -103,19 +148,57 @@ const Creditos = () => {
   };
 
   // Funciones para manejo de prospectos
-  const handleAddProspect = (prospectData) => {
-    const newProspect = {
-      id: `P${String(prospects.length + 1).padStart(3, '0')}`,
-      cliente: `${prospectData.nombre} ${prospectData.apellido}`,
-      email: prospectData.email,
-      montoSolicitado: parseInt(prospectData.montoSolicitado),
-      producto: prospectData.producto,
-      promotor: prospectData.promotor,
-      estado: 'Nuevo',
-      fechaCreacion: new Date().toISOString().split('T')[0]
-    };
-    setProspects(prev => [newProspect, ...prev]);
-    console.log('Nuevo prospecto agregado:', newProspect);
+  const handleAddProspect = async (prospectData) => {
+    try {
+      if (isEditing && editingProspect) {
+        // Actualizar cliente existente
+        const updatedClient = await updateClient(editingProspect.id, {
+          nombre: prospectData.nombre,
+          apellido: prospectData.apellido,
+          dni: prospectData.documento,
+          telefono: prospectData.telefono,
+          email: prospectData.email,
+          direccion: prospectData.observaciones || '',
+          estado: editingProspect.estado, // Mantener el estado actual
+          promotor_id: prospectData.promotor_id || null
+        });
+
+        if (updatedClient) {
+          // Recargar todos los clientes desde la base de datos
+          const clientesData = await getClientes();
+          setProspects(clientesData);
+          console.log('Cliente actualizado y datos recargados:', clientesData);
+        }
+      } else {
+        // Crear nuevo cliente
+        const newClient = {
+          id: crypto.randomUUID(),
+          nombre: prospectData.nombre,
+          apellido: prospectData.apellido,
+          dni: prospectData.documento,
+          telefono: prospectData.telefono,
+          email: prospectData.email,
+          direccion: prospectData.observaciones || '',
+          estado: 'Activo',
+          compania: 2,
+          fecha_creacion: new Date().toISOString(),
+          promotor_id: prospectData.promotor_id || null
+        };
+
+        const insertedClient = await insertClient(newClient);
+        
+        if (insertedClient) {
+          // Recargar todos los clientes desde la base de datos
+          const clientesData = await getClientes();
+          setProspects(clientesData);
+          console.log('Cliente agregado y datos recargados:', clientesData);
+        }
+      }
+      
+    } catch (error) {
+      console.error('Error procesando cliente:', error);
+      alert(`Error al ${isEditing ? 'actualizar' : 'agregar'} el cliente. Por favor, inténtalo de nuevo.`);
+    }
   };
 
   const handleAssignPromoter = (prospectId, promoterId) => {
@@ -132,12 +215,33 @@ const Creditos = () => {
   };
 
   const handleEditProspect = (prospect) => {
-    console.log('Editar prospecto:', prospect);
+    setEditingProspect(prospect);
+    setIsEditing(true);
+    setShowProspectForm(true);
   };
 
   const handleDeleteProspect = (prospect) => {
-    setProspects(prev => prev.filter(p => p.id !== prospect.id));
-    console.log('Prospecto eliminado:', prospect);
+    setSelectedProspect(prospect);
+    setShowDeleteModal(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    try {
+      if (selectedProspect) {
+        await deleteClient(selectedProspect.id);
+        
+        // Recargar todos los clientes desde la base de datos
+        const clientesData = await getClientes();
+        setProspects(clientesData);
+        console.log('Cliente eliminado y datos recargados:', clientesData);
+        
+        setShowDeleteModal(false);
+        setSelectedProspect(null);
+      }
+    } catch (error) {
+      console.error('Error eliminando cliente:', error);
+      alert('Error al eliminar el cliente. Por favor, inténtalo de nuevo.');
+    }
   };
 
   return (
@@ -194,14 +298,7 @@ const Creditos = () => {
 
       {/* Estadísticas Generales */}
       <CreditStatsOverview
-        totalClients={aplicaciones?.length + prospects.length + 200 || 0} // Clientes totales estimados
-        totalPortfolio={aplicaciones?.reduce((sum, app) => sum + (parseFloat(app.monto) || 0), 0) + 2000000 || 0} // Cartera total estimada
-        activeCredits={aplicaciones?.filter(app => app.estado === 'Aprobado').length + 100 || 0} // Créditos activos estimados
-        pendingApplications={aplicaciones?.filter(app => app.estado === 'Pendiente' || app.estado === 'En revisión').length || 0}
-        overdueCredits={5} // En mora estimados
-        approvedThisMonth={aplicaciones?.filter(app => app.estado === 'Aprobado').length || 0}
-        prospects={prospects.length}
-        renewalsPending={3} // Renovaciones pendientes estimadas
+        stats={creditStats}
       />
 
       {/* Tab Content */}
@@ -214,7 +311,11 @@ const Creditos = () => {
               <p className="text-sm text-gray-600">Revisa, aprueba o deniega solicitudes de crédito</p>
             </div>
             <button
-              onClick={() => setShowApplicationForm(true)}
+              onClick={() => {
+                setIsEditingApplication(false);
+                setEditingApplication(null);
+                setShowApplicationForm(true);
+              }}
               className="btn-primary flex items-center space-x-2"
             >
               <FileText className="w-4 h-4" />
@@ -234,15 +335,9 @@ const Creditos = () => {
           ) : (
             <CreditApplicationsTable
               applications={aplicaciones || []}
-              onApprove={(application) => {
-                setSelectedApplication(application);
-                setShowApprovalModal(true);
-              }}
-              onReject={(application) => {
-                setSelectedApplication(application);
-                setShowApprovalModal(true);
-              }}
-              onView={handleViewApplication}
+              onEdit={handleEditApplication}
+              onApprove={handleApproveApplication}
+              onReject={handleRejectApplication}
             />
           )}
         </>
@@ -259,21 +354,21 @@ const Creditos = () => {
               <p className="text-sm text-gray-600">Administra los prospectos y asigna promotores</p>
             </div>
             <button
-              onClick={() => setShowProspectForm(true)}
+              onClick={() => {
+                setIsEditing(false);
+                setEditingProspect(null);
+                setShowProspectForm(true);
+              }}
               className="btn-primary flex items-center space-x-2"
             >
               <UserPlus className="w-4 h-4" />
-              <span>Nuevo Prospecto</span>
+              <span>Nuevo Cliente</span>
             </button>
           </div>
 
           <ProspectsTable
             prospects={prospects}
-            onAssignPromoter={(prospect) => {
-              setSelectedProspect(prospect);
-              setShowAssignModal(true);
-            }}
-            onView={handleViewProspect}
+            loading={prospectsLoading}
             onEdit={handleEditProspect}
             onDelete={handleDeleteProspect}
           />
@@ -283,8 +378,14 @@ const Creditos = () => {
       {/* Modals */}
       <CreditApplicationForm
         isOpen={showApplicationForm}
-        onClose={() => setShowApplicationForm(false)}
+        onClose={() => {
+          setShowApplicationForm(false);
+          setIsEditingApplication(false);
+          setEditingApplication(null);
+        }}
         onSubmit={handleAddApplication}
+        editData={editingApplication}
+        isEditing={isEditingApplication}
       />
 
       <ApprovalModal
@@ -300,8 +401,14 @@ const Creditos = () => {
 
       <ProspectForm
         isOpen={showProspectForm}
-        onClose={() => setShowProspectForm(false)}
+        onClose={() => {
+          setShowProspectForm(false);
+          setIsEditing(false);
+          setEditingProspect(null);
+        }}
         onSubmit={handleAddProspect}
+        editData={editingProspect}
+        isEditing={isEditing}
       />
 
       <AssignPromoterModal
@@ -312,6 +419,17 @@ const Creditos = () => {
         }}
         prospect={selectedProspect}
         onAssign={handleAssignPromoter}
+      />
+
+      <DeleteConfirmModal
+        isOpen={showDeleteModal}
+        onClose={() => {
+          setShowDeleteModal(false);
+          setSelectedProspect(null);
+        }}
+        onConfirm={handleConfirmDelete}
+        itemName={selectedProspect ? `${selectedProspect.nombre} ${selectedProspect.apellido}` : ''}
+        itemType="cliente"
       />
     </div>
   );

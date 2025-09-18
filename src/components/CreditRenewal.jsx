@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import DataTable from './DataTable';
 import FilterBar from './FilterBar';
 import { RefreshCw, Calendar, AlertTriangle, CheckCircle, XCircle, Eye, Clock } from 'lucide-react';
+import { getCarteraCreditos } from '../services/api';
 
 const CreditRenewal = () => {
   const [filters, setFilters] = useState({
@@ -12,6 +13,25 @@ const CreditRenewal = () => {
   });
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [carteraData, setCarteraData] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Cargar datos de cartera
+  useEffect(() => {
+    const loadCarteraData = async () => {
+      try {
+        setLoading(true);
+        const data = await getCarteraCreditos();
+        setCarteraData(data);
+      } catch (error) {
+        console.error('Error cargando datos de cartera:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadCarteraData();
+  }, []);
 
   const filterOptions = [
     {
@@ -61,55 +81,58 @@ const CreditRenewal = () => {
 
   const columns = [
     {
-      key: 'id',
-      header: 'ID',
-      render: (value) => <span className="font-mono text-sm">#{value}</span>
-    },
-    {
       key: 'cliente',
       header: 'Cliente',
       render: (value, row) => (
         <div>
-          <div className="font-medium text-gray-900">{value}</div>
-          <div className="text-sm text-gray-500">{row.documento}</div>
+          <div className="font-medium text-gray-900">{row.cliente}</div>
+          <div className="text-sm text-gray-500">DNI: {row.dni}</div>
+          <div className="text-sm text-gray-500">{row.email}</div>
         </div>
       )
     },
     {
       key: 'promotor',
-      header: 'Promotor'
+      header: 'Promotor',
+      render: (value) => (
+        <span className="text-sm">{value || 'Sin asignar'}</span>
+      )
     },
     {
-      key: 'montoOriginal',
+      key: 'monto_solicitado',
       header: 'Monto Original',
       render: (value) => <span className="font-semibold">${value?.toLocaleString()}</span>
     },
     {
-      key: 'saldoPendiente',
+      key: 'monto',
       header: 'Saldo Pendiente',
       render: (value) => <span className="font-semibold text-red-600">${value?.toLocaleString()}</span>
     },
     {
-      key: 'producto',
-      header: 'Producto',
+      key: 'proposito',
+      header: 'Propósito',
       render: (value) => {
         const productColors = {
-          'Personal': 'bg-blue-100 text-blue-800',
-          'Hipotecario': 'bg-green-100 text-green-800',
-          'Automotriz': 'bg-purple-100 text-purple-800',
-          'Comercial': 'bg-orange-100 text-orange-800'
+          'personal': 'bg-blue-100 text-blue-800',
+          'hipotecario': 'bg-green-100 text-green-800',
+          'automotriz': 'bg-purple-100 text-purple-800',
+          'comercial': 'bg-orange-100 text-orange-800',
+          'educacion': 'bg-indigo-100 text-indigo-800',
+          'salud': 'bg-pink-100 text-pink-800'
         };
         return (
-          <span className={`px-2 py-1 text-xs font-medium rounded-full ${productColors[value] || 'bg-gray-100 text-gray-800'}`}>
-            {value}
+          <span className={`px-2 py-1 text-xs font-medium rounded-full ${productColors[value?.toLowerCase()] || 'bg-gray-100 text-gray-800'}`}>
+            {value || 'No especificado'}
           </span>
         );
       }
     },
     {
-      key: 'fechaVencimiento',
+      key: 'fecha_vencimiento',
       header: 'Vencimiento',
       render: (value) => {
+        if (!value) return <span className="text-sm text-gray-500">No definido</span>;
+        
         const fecha = new Date(value);
         const hoy = new Date();
         const diasRestantes = Math.ceil((fecha - hoy) / (1000 * 60 * 60 * 24));
@@ -146,7 +169,23 @@ const CreditRenewal = () => {
     {
       key: 'estadoRenovacion',
       header: 'Estado Renovación',
-      render: (value) => {
+      render: (value, row) => {
+        // Determinar elegibilidad basado en fecha de vencimiento y estado
+        let estadoRenovacion = 'No Elegible';
+        if (row.fecha_vencimiento) {
+          const fecha = new Date(row.fecha_vencimiento);
+          const hoy = new Date();
+          const diasRestantes = Math.ceil((fecha - hoy) / (1000 * 60 * 60 * 24));
+          
+          if (diasRestantes <= 30 && diasRestantes >= -30) {
+            estadoRenovacion = 'Elegible';
+          } else if (diasRestantes < -30) {
+            estadoRenovacion = 'No Elegible';
+          } else {
+            estadoRenovacion = 'No Elegible';
+          }
+        }
+
         const statusConfig = {
           'Elegible': { 
             icon: CheckCircle, 
@@ -173,89 +212,42 @@ const CreditRenewal = () => {
             text: 'text-purple-800'
           }
         };
-        const config = statusConfig[value] || statusConfig['No Elegible'];
+        const config = statusConfig[estadoRenovacion] || statusConfig['No Elegible'];
         const Icon = config.icon;
         
         return (
           <div className="flex items-center">
             <Icon className={`w-4 h-4 mr-2 ${config.color}`} />
             <span className={`px-2 py-1 text-xs font-medium rounded-full ${config.bg} ${config.text}`}>
-              {value}
+              {estadoRenovacion}
             </span>
           </div>
         );
       }
     },
     {
-      key: 'historialPagos',
-      header: 'Historial',
-      render: (value, row) => (
-        <div className="text-sm">
-          <div className="text-gray-900">{row.cuotasPagadas}/{row.cuotasTotales} cuotas</div>
-          <div className="text-gray-500">{value}% pagado</div>
-        </div>
-      )
+      key: 'plazo_meses',
+      header: 'Plazo',
+      render: (value) => <span className="text-sm">{value} meses</span>
     }
   ];
 
-  const data = [
-    {
-      id: 'C001',
-      cliente: 'Juan Pérez',
-      documento: '12345678',
-      promotor: 'María García',
-      montoOriginal: 15000,
-      saldoPendiente: 2500,
-      producto: 'Personal',
-      fechaVencimiento: '2024-02-15',
-      estadoRenovacion: 'Elegible',
-      cuotasPagadas: 20,
-      cuotasTotales: 24,
-      historialPagos: 83
-    },
-    {
-      id: 'C002',
-      cliente: 'Ana Martínez',
-      documento: '87654321',
-      promotor: 'Carlos López',
-      montoOriginal: 25000,
-      saldoPendiente: 5000,
-      producto: 'Hipotecario',
-      fechaVencimiento: '2024-01-28',
-      estadoRenovacion: 'En Proceso',
-      cuotasPagadas: 30,
-      cuotasTotales: 36,
-      historialPagos: 83
-    },
-    {
-      id: 'C003',
-      cliente: 'Roberto Silva',
-      documento: '11223344',
-      promotor: 'Juan Pérez',
-      montoOriginal: 8000,
-      saldoPendiente: 0,
-      producto: 'Automotriz',
-      fechaVencimiento: '2024-01-15',
-      estadoRenovacion: 'Renovado',
-      cuotasPagadas: 12,
-      cuotasTotales: 12,
-      historialPagos: 100
-    },
-    {
-      id: 'C004',
-      cliente: 'Laura Rodríguez',
-      documento: '55667788',
-      promotor: 'Ana Martínez',
-      montoOriginal: 12000,
-      saldoPendiente: 8000,
-      producto: 'Personal',
-      fechaVencimiento: '2024-01-10',
-      estadoRenovacion: 'No Elegible',
-      cuotasPagadas: 8,
-      cuotasTotales: 20,
-      historialPagos: 40
-    }
-  ];
+  // Calcular estadísticas de renovación
+  const elegiblesRenovacion = carteraData.filter(credito => {
+    if (!credito.fecha_vencimiento) return false;
+    const fecha = new Date(credito.fecha_vencimiento);
+    const hoy = new Date();
+    const diasRestantes = Math.ceil((fecha - hoy) / (1000 * 60 * 60 * 24));
+    return diasRestantes <= 30 && diasRestantes >= -30;
+  }).length;
+
+  const proximosVencer = carteraData.filter(credito => {
+    if (!credito.fecha_vencimiento) return false;
+    const fecha = new Date(credito.fecha_vencimiento);
+    const hoy = new Date();
+    const diasRestantes = Math.ceil((fecha - hoy) / (1000 * 60 * 60 * 24));
+    return diasRestantes <= 30 && diasRestantes >= 0;
+  }).length;
 
   const actions = [
     {
@@ -291,28 +283,28 @@ const CreditRenewal = () => {
   const stats = [
     {
       title: 'Elegibles para Renovación',
-      value: '45',
+      value: elegiblesRenovacion.toString(),
       change: '+12%',
       icon: CheckCircle,
       color: 'green'
     },
     {
       title: 'En Proceso',
-      value: '8',
+      value: '0', // TODO: Implementar lógica de renovaciones en proceso
       change: '+3',
       icon: Clock,
       color: 'blue'
     },
     {
       title: 'Próximos a Vencer',
-      value: '23',
+      value: proximosVencer.toString(),
       change: '+5',
       icon: Calendar,
       color: 'yellow'
     },
     {
       title: 'Renovados Este Mes',
-      value: '15',
+      value: '0', // TODO: Implementar lógica de renovaciones completadas
       change: '+8%',
       icon: RefreshCw,
       color: 'purple'
@@ -371,8 +363,9 @@ const CreditRenewal = () => {
         
         <DataTable
           columns={columns}
-          data={data}
+          data={carteraData}
           actions={actions}
+          loading={loading}
           onRowClick={(row) => console.log('Click en crédito:', row)}
         />
       </div>

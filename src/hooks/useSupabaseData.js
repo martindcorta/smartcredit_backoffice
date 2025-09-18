@@ -128,7 +128,7 @@ export const useUsuarios = () => {
 }
 
 // Hook para obtener aplicaciones
-export const useAplicaciones = () => {
+export const useAplicaciones = (refreshTrigger = 0) => {
   const [aplicaciones, setAplicaciones] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -147,7 +147,7 @@ export const useAplicaciones = () => {
     }
 
     fetchAplicaciones()
-  }, [])
+  }, [refreshTrigger])
 
   return { aplicaciones, loading, error }
 }

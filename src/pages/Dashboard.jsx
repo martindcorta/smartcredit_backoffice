@@ -35,32 +35,53 @@ const Dashboard = () => {
   // Formatear estadísticas para las cards
   const stats = [
     {
-      title: t('dashboard.creditosActivos'),
-      value: statsLoading ? '...' : realStats.creditosActivos.toLocaleString(),
-      change: '+12%',
-      icon: CreditCard,
+      title: 'Total Clientes',
+      value: statsLoading ? '...' : realStats.totalClientes.toLocaleString(),
+      change: '+12% vs mes anterior',
+      icon: Users,
       color: 'blue'
     },
     {
-      title: t('dashboard.carteraTotal'),
-      value: statsLoading ? '...' : `$${(realStats.carteraTotal / 1000000).toFixed(1)}M`,
-      change: '+8%',
+      title: 'Cartera Total',
+      value: statsLoading ? '...' : `$${realStats.carteraTotal.toLocaleString()}`,
+      change: '+8.5% vs mes anterior',
       icon: DollarSign,
       color: 'green'
     },
     {
-      title: t('dashboard.porcentajeMora'),
-      value: statsLoading ? '...' : `${realStats.porcentajeMora}%`,
-      change: '-0.5%',
+      title: 'Créditos Activos',
+      value: statsLoading ? '...' : realStats.creditosActivos.toLocaleString(),
+      change: '+15 vs mes anterior',
+      icon: CreditCard,
+      color: 'purple'
+    },
+    {
+      title: 'Solicitudes Pendientes',
+      value: statsLoading ? '...' : realStats.solicitudesPendientes.toLocaleString(),
+      change: '+3 vs mes anterior',
+      icon: AlertTriangle,
+      color: 'yellow'
+    },
+    {
+      title: 'En Mora',
+      value: statsLoading ? '...' : realStats.porcentajeMora.toLocaleString(),
+      change: '-2 vs mes anterior',
       icon: TrendingDown,
       color: 'red'
     },
     {
-      title: t('dashboard.promotoresActivos'),
-      value: statsLoading ? '...' : realStats.promotoresActivos.toString(),
-      change: '+2',
+      title: 'Aprobados Este Mes',
+      value: statsLoading ? '...' : realStats.aprobadosMes.toLocaleString(),
+      change: '+25% vs mes anterior',
+      icon: FileText,
+      color: 'green'
+    },
+    {
+      title: 'Promotores Activos',
+      value: statsLoading ? '...' : realStats.promotoresActivos.toLocaleString(),
+      change: '+5% vs mes anterior',
       icon: Users,
-      color: 'purple'
+      color: 'blue'
     }
   ];
 
@@ -132,7 +153,7 @@ const Dashboard = () => {
 
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {stats.map((stat, index) => (
           <StatCard key={index} {...stat} />
         ))}

@@ -9,7 +9,7 @@
     "administrador": "Administrador"
   },
   "dashboard": {
-    "title": "Dashboard General",
+    "title": "General",
     "subtitle": "Resumen ejecutivo del sistema",
     "creditosActivos": "Créditos Activos",
     "carteraTotal": "Cartera Total",
